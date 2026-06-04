@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local MongoDB GUI</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand">
+          <h1>MongoDB GUI</h1>
+          <div id="connectionStatus" class="status">Connecting</div>
+        </div>
+
+        <section class="panel">
+          <label for="databaseSelect">Database</label>
+          <select id="databaseSelect"></select>
+        </section>
+
+        <section class="panel collections-panel">
+          <div class="panel-title">Collections</div>
+          <div id="collectionsList" class="collections"></div>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <header class="toolbar">
+          <div>
+            <div class="label">Selected collection</div>
+            <h2 id="selectedCollection">None</h2>
+          </div>
+          <div class="toolbar-actions">
+            <button id="openHistoryButton" type="button" class="secondary">Command Logs</button>
+            <button id="openDbStatusButton" type="button" class="secondary">DB Status</button>
+            <button id="openBackupButton" type="button" class="secondary">Backup / Restore</button>
+            <button id="runQueryButton" type="button">Run Query</button>
+            <button id="exportButton" type="button" class="secondary">Export CSV</button>
+          </div>
+        </header>
+
+        <section class="query-grid">
+          <label class="suggest-wrap">
+            Query JSON
+            <textarea id="queryInput" spellcheck="false">{}</textarea>
+          </label>
+          <label>
+            Projection JSON
+            <textarea id="projectionInput" spellcheck="false">{}</textarea>
+          </label>
+          <label>
+            Sort JSON
+            <textarea id="sortInput" spellcheck="false">{}</textarea>
+          </label>
+        </section>
+        <div id="querySuggestions" class="suggestions" hidden></div>
+
+        <section class="import-panel">
+          <div>
+            <div class="label">CSV import</div>
+            <input id="csvFileInput" type="file" accept=".csv,text/csv" />
+          </div>
+          <label>
+            Upsert key columns
+            <input id="upsertKeysInput" type="text" placeholder="email, externalId" />
+          </label>
+          <button id="importCsvButton" type="button" class="secondary">Import CSV</button>
+        </section>
+
+        <section class="export-panel">
+          <label>
+            Export row limit
+            <input id="exportLimitInput" type="number" min="1" step="1" value="1000" />
+          </label>
+          <div id="exportLimitHint" class="limit-hint">Server max: 10000 rows</div>
+        </section>
+
+        <section class="result-controls">
+          <div id="resultSummary">No results loaded</div>
+          <div class="pager">
+            <button id="prevPageButton" type="button" class="secondary">Previous</button>
+            <span id="pageLabel">Page 1</span>
+            <button id="nextPageButton" type="button" class="secondary">Next</button>
+            <select id="pageSizeSelect">
+              <option value="10">10 rows</option>
+              <option value="25" selected>25 rows</option>
+              <option value="50">50 rows</option>
+              <option value="100">100 rows</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="table-wrap">
+          <table id="resultsTable"></table>
+        </section>
+      </main>
+
+      <aside class="details">
+        <div class="details-header">
+          <div>
+            <div class="label">Document preview</div>
+            <h2 id="documentTitle">No document</h2>
+          </div>
+        </div>
+        <pre id="documentPreview">{}</pre>
+
+        <form id="updateForm" class="update-form">
+          <label>
+            Field path
+            <input id="fieldPathInput" type="text" placeholder="profile.name" list="fieldPathOptions" />
+            <datalist id="fieldPathOptions"></datalist>
+          </label>
+          <button id="copyCurrentValueButton" type="button" class="secondary">Copy Current Value</button>
+          <label>
+            New value
+            <textarea id="valueInput" spellcheck="false"></textarea>
+          </label>
+          <label class="checkbox-row">
+            <input id="valueIsJsonInput" type="checkbox" checked />
+            Parse value as JSON
+          </label>
+          <button id="updateButton" type="submit">Update Selected Document</button>
+        </form>
+      </aside>
+    </div>
+
+    <div id="historyModal" class="modal-backdrop" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="historyModalTitle">
+        <header class="modal-header">
+          <div>
+            <div class="label">Command log</div>
+            <h2 id="historyModalTitle">Recent commands</h2>
+          </div>
+          <button id="closeHistoryButton" type="button" class="secondary">Close</button>
+        </header>
+        <div class="modal-body command-log-modal">
+          <div id="historyList" class="history-list"></div>
+          <pre id="historyDetails" class="history-details">{}</pre>
+        </div>
+      </section>
+    </div>
+
+    <div id="dbStatusModal" class="modal-backdrop" hidden>
+      <section class="modal db-status-modal" role="dialog" aria-modal="true" aria-labelledby="dbStatusModalTitle">
+        <header class="modal-header">
+          <div>
+            <div class="label">Database status</div>
+            <h2 id="dbStatusModalTitle">Storage estimate</h2>
+          </div>
+          <div class="toolbar-actions">
+            <button id="refreshDbStatusButton" type="button">Refresh</button>
+            <button id="closeDbStatusButton" type="button" class="secondary">Close</button>
+          </div>
+        </header>
+        <div class="modal-body db-status-body">
+          <section id="dbStatusSummary" class="stats-grid"></section>
+          <section class="table-wrap stats-table-wrap">
+            <table id="dbStatusCollectionsTable"></table>
+          </section>
+          <details class="raw-stats">
+            <summary>Raw dbStats JSON</summary>
+            <pre id="dbStatusRaw">{}</pre>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <div id="backupModal" class="modal-backdrop" hidden>
+      <section class="modal backup-modal" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+        <header class="modal-header">
+          <div>
+            <div class="label">Backup manager</div>
+            <h2 id="backupModalTitle">Backup / Restore</h2>
+          </div>
+          <button id="closeBackupButton" type="button" class="secondary">Close</button>
+        </header>
+        <div class="modal-body backup-body">
+          <section class="backup-forms">
+            <div id="backupToolStatus" class="tool-status">Checking tools</div>
+
+            <div class="backup-tabs">
+              <button id="backupDumpTab" type="button" class="active">Dump</button>
+              <button id="backupRestoreTab" type="button" class="secondary">Restore</button>
+            </div>
+
+            <form id="dumpForm" class="backup-form">
+              <label>
+                Database
+                <input id="dumpDbInput" type="text" placeholder="database_name" />
+              </label>
+              <label>
+                Collections
+                <input id="dumpCollectionsInput" type="text" placeholder="blank for all, or users, orders" />
+              </label>
+              <button id="startDumpButton" type="submit">Start Dump</button>
+            </form>
+
+            <form id="restoreForm" class="backup-form" hidden>
+              <label>
+                Database
+                <input id="restoreDbInput" type="text" placeholder="database_name" />
+              </label>
+              <label>
+                Source path
+                <input id="restorePathInput" type="text" placeholder="./backups/..." list="backupFileOptions" />
+                <datalist id="backupFileOptions"></datalist>
+              </label>
+              <label>
+                Collections
+                <input id="restoreCollectionsInput" type="text" placeholder="blank for all, or users, orders" />
+              </label>
+              <label class="checkbox-row">
+                <input id="restoreDropInput" type="checkbox" />
+                Drop existing data before restore
+              </label>
+              <button id="startRestoreButton" type="submit">Start Restore</button>
+            </form>
+          </section>
+
+          <section class="backup-monitor">
+            <div class="details-header">
+              <div>
+                <div class="label">Jobs</div>
+                <h2 id="backupJobTitle">No job selected</h2>
+              </div>
+            </div>
+            <div id="backupJobsList" class="history-list backup-jobs"></div>
+            <pre id="backupJobLogs" class="backup-logs">No backup job logs yet.</pre>
+          </section>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast" hidden></div>
+    <script src="/js/dbStatus.js"></script>
+    <script src="/js/backup.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

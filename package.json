@@ -1,0 +1,20 @@
+{
+  "name": "connect_db_mongodb",
+  "version": "1.0.0",
+  "description": "",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@dotenvx/dotenvx": "^1.70.0",
+    "csv-parse": "^6.2.1",
+    "express": "^5.2.1",
+    "json2csv": "^6.0.0-alpha.2",
+    "mongodb": "^3.6.12",
+    "ssh2": "^1.17.0"
+  }
+}
